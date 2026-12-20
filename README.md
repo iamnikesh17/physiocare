@@ -32,6 +32,10 @@ Seeded accounts (password `Password123!`):
 | therapist2@physio.local | Therapist |
 | reception@physio.local | Receptionist |
 
+## Deployment
+
+See [DEPLOY.md](DEPLOY.md): Neon (Postgres) + Render (API) + Vercel (web).
+
 ## Tests
 
 ```bash
