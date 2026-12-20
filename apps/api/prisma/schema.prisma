@@ -1,0 +1,142 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url       = env("DATABASE_URL")
+  // Migrations need a direct (non-pooled) connection on hosts like Neon.
+  // Locally both point at the same database.
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  ADMIN
+  THERAPIST
+  RECEPTIONIST
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum PlanStatus {
+  ACTIVE
+  COMPLETED
+  DISCONTINUED
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         Role
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  appointments   Appointment[]
+  treatmentPlans TreatmentPlan[]
+  sessionNotes   SessionNote[]
+}
+
+model Patient {
+  id               String   @id @default(uuid())
+  firstName        String
+  lastName         String
+  dateOfBirth      DateTime @db.Date
+  gender           Gender
+  phone            String
+  email            String?
+  address          String?
+  medicalHistory   String?
+  emergencyContact String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  appointments   Appointment[]
+  treatmentPlans TreatmentPlan[]
+
+  @@index([lastName, firstName])
+}
+
+model Appointment {
+  id          String            @id @default(uuid())
+  patientId   String
+  therapistId String
+  startsAt    DateTime
+  endsAt      DateTime
+  status      AppointmentStatus @default(SCHEDULED)
+  notes       String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  patient     Patient      @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  therapist   User         @relation(fields: [therapistId], references: [id], onDelete: Restrict)
+  sessionNote SessionNote?
+
+  @@index([therapistId, startsAt])
+  @@index([patientId, startsAt])
+}
+
+model TreatmentPlan {
+  id          String     @id @default(uuid())
+  patientId   String
+  therapistId String
+  diagnosis   String
+  goals       String
+  startDate   DateTime   @db.Date
+  endDate     DateTime?  @db.Date
+  status      PlanStatus @default(ACTIVE)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  patient   Patient       @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  therapist User          @relation(fields: [therapistId], references: [id], onDelete: Restrict)
+  exercises Exercise[]
+  notes     SessionNote[]
+
+  @@index([patientId, status])
+  @@index([therapistId])
+}
+
+model Exercise {
+  id           String   @id @default(uuid())
+  planId       String
+  name         String
+  sets         Int
+  reps         Int
+  frequency    String
+  instructions String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  plan TreatmentPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+}
+
+model SessionNote {
+  id            String   @id @default(uuid())
+  planId        String
+  appointmentId String?  @unique
+  createdById   String
+  painScore     Int
+  notes         String
+  progress      String?
+  createdAt     DateTime @default(now())
+
+  plan        TreatmentPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  appointment Appointment?  @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  createdBy   User          @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([planId, createdAt])
+}
